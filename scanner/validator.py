@@ -129,7 +129,7 @@ def collect_python_files(
             continue
 
         try:
-            text = raw_bytes.decode("utf-8")
+            text = raw_bytes.decode("utf-8-sig")
         except UnicodeDecodeError:
             skipped.append({"file_path": rel_path, "reason": "IN_004: файл не в кодировке UTF-8"})
             continue

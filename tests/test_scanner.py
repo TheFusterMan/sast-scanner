@@ -147,6 +147,14 @@ def test_cli_exit_codes_ci003(tmp_path: Path):
     )
 
 
+def test_utf8_bom_support_in004(tmp_path: Path):
+    bom_file = tmp_path / "bom_sample.py"
+    bom_file.write_bytes(b"\xef\xbb\xbfimport hashlib\nhashlib.md5(b'123')\n")
+    result, _ = run_scan(str(tmp_path), min_severity="Info")
+    assert result.syntax_errors == []
+    assert len(result.findings) == 1
+
+
 def test_self_scan_zero_vulnerabilities():
     """Собственный исходный код scanner/ и backend/ не должен содержать уязвимостей."""
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
