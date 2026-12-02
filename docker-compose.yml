@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: sast_triage
+      POSTGRES_USER: sast_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_pg_pass}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sast_user -d sast_triage"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://sast_user:${POSTGRES_PASSWORD:-change_me_pg_pass}@db:5432/sast_triage
+      SAST_API_TOKEN: ${SAST_API_TOKEN:-change-this-dev-bearer-token-min-16-chars}
+    ports:
+      - "8000:8000"
+
+volumes:
+  pgdata:

@@ -1,0 +1,24 @@
+stages:
+  - security
+
+pysast_scan:
+  stage: security
+  image: python:3.11-slim
+  before_script:
+    - pip install --no-cache-dir -r requirements.txt
+  script:
+    - >
+      python -m scanner.cli
+      --path .
+      --severity Low
+      --quality-gate High
+      --output sast-report.sarif
+      --project "$CI_PROJECT_NAME"
+      ${SAST_SERVER_URL:+--server-url "$SAST_SERVER_URL"}
+  artifacts:
+    when: always
+    paths:
+      - sast-report.sarif
+      - sast-report.json
+    reports:
+      sast: sast-report.sarif

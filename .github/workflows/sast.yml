@@ -1,0 +1,54 @@
+name: PySAST Security Scan
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  sast-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build CLI-агент сканера (CI_002)
+        run: docker build -f Dockerfile.scanner -t pysast-scanner:latest .
+
+      - name: Запуск SAST-сканирования
+        id: scan
+        continue-on-error: true
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}:/workspace" \
+            -e SAST_API_TOKEN="${{ secrets.SAST_API_TOKEN }}" \
+            pysast-scanner:latest \
+            --path /workspace \
+            --severity Low \
+            --quality-gate High \
+            --output /workspace/sast-report.sarif \
+            --project "${{ github.repository }}" \
+            ${{ vars.SAST_SERVER_URL != '' && format('--server-url {0}', vars.SAST_SERVER_URL) || '' }}
+
+      - name: Публикация SARIF во вкладку Security (CI_004)
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: sast-report.sarif
+
+      - name: Сохранение артефакта пайплайна
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sast-reports
+          path: |
+            sast-report.sarif
+            sast-report.json
+
+      - name: Проверка Quality Gate (CI_003)
+        if: steps.scan.outcome == 'failure'
+        run: exit 1

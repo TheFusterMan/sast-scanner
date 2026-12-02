@@ -1,0 +1,11 @@
+FROM python:3.11-slim
+
+WORKDIR /opt/pysast
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY scanner/ ./scanner/
+COPY rules/ ./rules/
+
+ENV PYTHONPATH=/opt/pysast
+ENTRYPOINT ["python", "-m", "scanner.cli"]
