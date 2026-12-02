@@ -1,0 +1,64 @@
+rules:
+  - rule_id: PYSEC-SQLI-001
+    cwe_id: CWE-89
+    severity: Critical
+    title: SQL Injection via dynamic query construction
+    description: >
+      Обнаружена передача динамически сформированной строки (конкатенация,
+      оператор %, .format() или f-строка) в метод выполнения SQL-запроса
+      (IN_005).
+    remediation: >
+      Используйте параметризованные запросы (placeholders: %s, ?) вместо
+      форматирования или конкатенации строк.
+    matcher_type: ast_sql_injection
+
+  - rule_id: PYSEC-CMDI-001
+    cwe_id: CWE-78
+    severity: Critical
+    title: OS Command Injection
+    description: >
+      Обнаружен вызов функции выполнения системных команд (os.system, os.popen
+      или subprocess с shell=True) с небезопасным динамическим аргументом
+      (IN_006).
+    remediation: >
+      Замените os.system/os.popen на subprocess.run со статическим списком
+      аргументов и параметром shell=False.
+    matcher_type: ast_os_command
+
+  - rule_id: PYSEC-SECR-001
+    cwe_id: CWE-798
+    severity: High
+    title: Hardcoded Credentials
+    description: >
+      Обнаружено присваивание строкового литерала длиной >= 8 символов
+      переменной с чувствительным именем (password, secret, token, api_key и др.)
+      (IN_007).
+    remediation: >
+      Вынесите секреты и пароли в переменные окружения или специализированное
+      хранилище секретов (Vault, CI/CD Secrets).
+    matcher_type: ast_hardcoded_secret
+
+  - rule_id: PYSEC-PATH-001
+    cwe_id: CWE-22
+    severity: High
+    title: Path Traversal in file operation
+    description: >
+      Обнаружен вызов файловой функции (open, os.remove, os.rmdir, os.stat) с
+      динамически сформированным путём без предварительной нормализации через
+      os.path.abspath() или os.path.commonpath() (IN_008).
+    remediation: >
+      Нормализуйте путь через os.path.abspath() и проверяйте нахождение внутри
+      базовой директории при помощи os.path.commonpath().
+    matcher_type: ast_path_traversal
+
+  - rule_id: PYSEC-HASH-001
+    cwe_id: CWE-327
+    severity: Medium
+    title: Use of weak cryptographic hash algorithm
+    description: >
+      Обнаружено использование криптографически небезопасного алгоритма
+      хеширования MD5 или SHA-1 из модулей hashlib / Crypto.Hash (IN_009).
+    remediation: >
+      Используйте стойкие алгоритмы хеширования: SHA-256, SHA-512 или Argon2/bcrypt
+      для паролей.
+    matcher_type: ast_weak_hash
