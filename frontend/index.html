@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PySAST — Панель триажа уязвимостей</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand">
+        <span class="brand-badge">SAST</span>
+        <h1>PySAST Triage Console</h1>
+        </div>
+        <div class="topbar-actions">
+        <label class="upload-btn">
+            Загрузить отчёт (SARIF/JSON)
+            <input type="file" id="reportUploadInput" accept=".sarif,.json" hidden />
+        </label>
+        <div class="token-box">
+            <input type="password" id="apiTokenInput" placeholder="Bearer-токен API" />
+            <button id="saveTokenBtn" class="btn-secondary">Применить</button>
+        </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Дашборд UIF_001 -->
+        <section class="dashboard-grid" aria-label="Сводная статистика">
+        <div class="kpi-column">
+            <div class="card kpi-card">
+            <div class="kpi-label">Всего проверок</div>
+            <div class="kpi-value" id="kpiTotalScans">0</div>
+            </div>
+            <div class="card kpi-card">
+            <div class="kpi-label">Всего уязвимостей</div>
+            <div class="kpi-value" id="kpiTotalFindings">0</div>
+            </div>
+            <div class="card kpi-card">
+            <div class="kpi-label">Открытых (New / Confirmed)</div>
+            <div class="kpi-value accent-danger" id="kpiOpenFindings">0</div>
+            </div>
+        </div>
+
+        <div class="card chart-card">
+            <h2>Распределение по критичности (L<sub>crit</sub>)</h2>
+            <div id="severityChart" class="chart-host"></div>
+        </div>
+
+        <div class="card chart-card">
+            <h2>Динамика устранения уязвимостей</h2>
+            <div id="dynamicsChart" class="chart-host"></div>
+        </div>
+        </section>
+
+        <!-- Таблица находок UIF_002 -->
+        <section class="card table-section">
+        <div class="filters-bar">
+            <div class="filter-group">
+            <label for="projectFilter">Проект</label>
+            <select id="projectFilter">
+                <option value="">Все проекты</option>
+            </select>
+            </div>
+            <div class="filter-group">
+            <label for="statusFilter">Статус триажа</label>
+            <select id="statusFilter">
+                <option value="">Все статусы</option>
+                <option value="New">New</option>
+                <option value="Confirmed">Confirmed</option>
+                <option value="False Positive">False Positive</option>
+                <option value="Accepted Risk">Accepted Risk</option>
+                <option value="Resolved">Resolved</option>
+            </select>
+            </div>
+            <div class="filter-group search-group">
+            <label for="fileSearchInput">Поиск по имени файла</label>
+            <input type="text" id="fileSearchInput" placeholder="Например: auth.py" />
+            </div>
+            <button id="refreshBtn" class="btn-primary">Обновить</button>
+        </div>
+
+        <div class="table-wrapper">
+            <table class="findings-table">
+            <thead>
+                <tr>
+                <th>CWE</th>
+                <th>Файл</th>
+                <th>Строка</th>
+                <th>Критичность</th>
+                <th>Статус</th>
+                <th>Правило</th>
+                </tr>
+            </thead>
+            <tbody id="findingsTableBody">
+                <tr><td colspan="6" class="empty-cell">Загрузка данных...</td></tr>
+            </tbody>
+            </table>
+        </div>
+        </section>
+    </main>
+
+    <!-- Детальное модальное окно находки UIF_003, UIF_004, UIF_005 -->
+    <div id="detailModal" class="modal hidden" role="dialog" aria-modal="true">
+        <div class="modal-backdrop" id="modalBackdrop"></div>
+        <div class="modal-content card">
+        <div class="modal-header">
+            <div>
+            <span id="detailSeverity" class="badge"></span>
+            <span id="detailCwe" class="cwe-tag"></span>
+            <h2 id="detailTitle"></h2>
+            </div>
+            <button id="closeModalBtn" class="close-btn" aria-label="Закрыть">&times;</button>
+        </div>
+
+        <div class="detail-meta">
+            <div><strong>Файл:</strong> <span id="detailFile"></span></div>
+            <div><strong>Строка:</strong> <span id="detailLine"></span></div>
+            <div><strong>Правило:</strong> <span id="detailRule"></span></div>
+        </div>
+
+        <p id="detailDescription" class="detail-text"></p>
+        <div class="remediation-box">
+            <strong>Рекомендация:</strong> <span id="detailRemediation"></span>
+        </div>
+
+        <!-- Сниппет кода UIF_003 -->
+        <h3>Фрагмент исходного кода</h3>
+        <div id="codeSnippetContainer" class="code-viewer"></div>
+
+        <!-- Форма изменения статуса UIF_004, UIF_005 -->
+        <form id="triageForm" class="triage-form">
+            <h3>Изменение статуса (триаж)</h3>
+            <div class="radio-group" id="statusRadioGroup">
+            <label><input type="radio" name="triageStatus" value="New" /> New</label>
+            <label><input type="radio" name="triageStatus" value="Confirmed" /> Confirmed</label>
+            <label><input type="radio" name="triageStatus" value="False Positive" /> False Positive</label>
+            <label><input type="radio" name="triageStatus" value="Accepted Risk" /> Accepted Risk</label>
+            <label><input type="radio" name="triageStatus" value="Resolved" /> Resolved</label>
+            </div>
+
+            <div id="justificationGroup" class="justification-group hidden">
+            <label for="justificationInput">
+                Обоснование решения (обязательно для False Positive / Accepted Risk, 10–1000 символов):
+            </label>
+            <textarea
+                id="justificationInput"
+                rows="3"
+                placeholder="Укажите техническую причину (например: ложное срабатывание, данные санитизируются выше по потоку)"
+            ></textarea>
+            <div id="justificationError" class="field-error hidden"></div>
+            </div>
+
+            <div class="form-actions">
+            <button type="submit" class="btn-primary">Сохранить статус</button>
+            </div>
+        </form>
+
+        <div class="history-section">
+            <h3>История изменений</h3>
+            <ul id="triageHistoryList" class="history-list"></ul>
+        </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно/уведомление системных ошибок UIF_006 -->
+    <div id="errorModal" class="modal hidden" role="alertdialog" aria-modal="true">
+        <div class="modal-backdrop" id="errorBackdrop"></div>
+        <div class="modal-content card error-modal-box">
+        <div class="modal-header">
+            <h2 class="error-title">Системное уведомление</h2>
+            <button id="closeErrorBtn" class="close-btn">&times;</button>
+        </div>
+        <p id="errorModalMessage" class="error-message"></p>
+        <div class="form-actions">
+            <button id="ackErrorBtn" class="btn-primary">Понятно</button>
+        </div>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+    </body>
+</html>
